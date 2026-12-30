@@ -1,0 +1,24 @@
+services:
+  nds-worker:
+    image: rommapp/romm:5.5.2
+    restart: unless-stopped
+    working_dir: /backend
+    entrypoint: ["/src/.venv/bin/python", "-Bu", "/app/worker.py"]
+    environment:
+      DB_HOST: db
+      DB_NAME: romm
+      DB_USER: romm
+      DB_PASSWD: ${DB_PASSWORD:?run setup.sh}
+      PYTHONPATH: /backend
+      TZ: Asia/Seoul
+    networks: [database]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    volumes:
+      - ./data/assets:/romm/assets
+      - ./data/library:/romm/library:ro
+      - ./launcher/ipc:/ipc
+      - ./launcher/rom_sync.py:/app/nds_sync.py:ro
+      - ./launcher/worker.py:/app/worker.py:ro
+      - ./launcher/games.json:/app/games.json:ro

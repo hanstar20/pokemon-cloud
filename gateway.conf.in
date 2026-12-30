@@ -1,0 +1,56 @@
+map $http_upgrade $pc_connection {
+    default upgrade;
+    '' close;
+}
+map $http_accept $pc_accept_encoding {
+    default $http_accept_encoding;
+    ~*text/html "";
+}
+server {
+    listen __TAILSCALE_IP__:18981 default_server;
+    server_name _;
+    server_tokens off;
+    access_log off;
+    if ($host != __TAILSCALE_IP__) { return 403; }
+    include /etc/pokemon-cloud/allow.conf;
+    deny all;
+    client_max_body_size 0;
+    location = /pokemon-cloud { return 302 /pokemon-cloud/; }
+    location = /pokemon-cloud/ { rewrite ^ /pokemon-cloud/index.html last; }
+    location = /pokemon-cloud/index.html {
+        alias /srv/pc-portal/index.html;
+        default_type text/html;
+        add_header Cache-Control "private, no-store";
+        add_header X-Content-Type-Options nosniff;
+    }
+    location ^~ /pokemon-cloud/ui/ {
+        alias /srv/pc-portal/ui/;
+        autoindex off;
+        add_header Cache-Control "private, no-cache";
+        add_header X-Content-Type-Options nosniff;
+    }
+    location = /pokemon-cloud/portal.js {
+        alias /srv/pc-portal/portal.js;
+        default_type application/javascript;
+        add_header Cache-Control "private, no-cache";
+        add_header X-Content-Type-Options nosniff;
+    }
+    location / {
+        proxy_set_header Accept-Encoding $pc_accept_encoding;
+        sub_filter '<title>RomM</title>' '<title>RomM</title><link rel="icon" type="image/svg+xml" href="/pokemon-cloud/ui/ball.svg"><script defer src="/pokemon-cloud/portal.js?v=17"></script><script defer src="/pokemon-cloud/ui/library.js?v=17"></script>';
+        proxy_pass http://127.0.0.1:18982;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $pc_connection;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+    }
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Pokemon Cloud over Tailscale
+StartLimitIntervalSec=0
+[Service]
+WorkingDirectory=%h/pokemon-cloud/launcher
+ExecStart=/usr/bin/python3 -B server.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+UMask=0077
+[Install]
+WantedBy=default.target

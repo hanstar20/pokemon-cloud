@@ -1,0 +1,67 @@
+name: pokemon-cloud
+services:
+  gate:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    network_mode: host
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./gateway.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./private:/etc/pokemon-cloud:ro
+      - ./portal:/srv/pc-portal:ro
+    depends_on:
+      - romm
+  romm:
+    image: rommapp/romm:5.5.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18982:8080"
+    environment:
+      DB_HOST: db
+      DB_NAME: romm
+      DB_USER: romm
+      DB_PASSWD: ${DB_PASSWORD:?run setup.sh}
+      ROMM_AUTH_SECRET_KEY: ${AUTH_KEY:?run setup.sh}
+      ROMM_BASE_URL: http://__TAILSCALE_IP__:18981
+      TZ: Asia/Seoul
+      SCAN_WORKERS: "2"
+      WEB_SERVER_CONCURRENCY: "2"
+      DISABLE_DOWNLOAD_ENDPOINT_AUTH: "false"
+      DISABLE_CSRF_PROTECTION: "false"
+      OIDC_ALLOW_REGISTRATION: "false"
+      HASHEOUS_API_ENABLED: "false"
+    volumes:
+      - ./data/library:/romm/library
+      - ./data/assets:/romm/assets
+      - ./data/config:/romm/config
+      - resources:/romm/resources
+      - cache:/redis-data
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [front, database]
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: romm
+      MARIADB_USER: romm
+      MARIADB_PASSWORD: ${DB_PASSWORD:?run setup.sh}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?run setup.sh}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [database]
+networks:
+  front:
+  database:
+    internal: true
+volumes:
+  database:
+  resources:
+  cache:
